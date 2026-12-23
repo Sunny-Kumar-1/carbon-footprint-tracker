@@ -1,78 +1,89 @@
 # Carbon Footprint Tracker
 
-A web application designed to help users calculate, track, and reduce their personal carbon emissions. This project enables users to input daily activities and monitor their environmental impact over time.
+Modular Python application for estimating personal carbon emissions (`CarbonEmission`) — combining a **Scikit-Learn training pipeline**, **FastAPI backend**, **interactive `InquirerPy` CLI**, and **static web frontend**.
 
-## 🚀 Features
+## Overview
 
-*   **Emission Calculator:** Calculate carbon footprint based on daily inputs like transportation, energy usage, and dietary habits.
-*   **User Dashboard:** Visualize daily/monthly emissions through charts and progress tracking.
-*   **Goal Setting:** Set personal targets to reduce your carbon output.
-*   **Responsive Design:** Optimized for both desktop and mobile devices.
+Rather than keeping ML code inside a single notebook, this repository separates model training, inference, API serving, CLI interaction, and frontend UI into clean, reusable modules powered by `Carbon Emission.csv`.
 
-## 🛠️ Tech Stack
+## Architecture & Process
 
-*   **Frontend:** [e.g., React, HTML/CSS, JavaScript]
-*   **Backend:** [e.g., Node.js, Python/Flask, Django]
-*   **Database:** [e.g., MongoDB, PostgreSQL, SQLite]
-*   **Deployment:** [e.g., Vercel, Heroku, AWS]
+```mermaid
+flowchart LR
+    D[Carbon Emission.csv] --> T[core/train.py<br/>ColumnTransformer + RF]
+    T --> M[core/model.pkl]
+    D --> O[core/extract_options.py]
+    O --> J[core/options.json]
+    M --> P[core/predict.py<br/>CarbonPredictor]
+    P --> API[backend/main.py<br/>FastAPI]
+    J --> API
+    API --> UI[frontend/<br/>index.html · app.js · style.css]
+    P --> CLI[cli/main.py<br/>InquirerPy]
+```
 
-## 📋 Prerequisites
+1. **Preprocessing & Training (`core/train.py`)**
+   - Splits `CarbonEmission` target vs. categorical/numeric features (80/20 split, `random_state=42`).
+   - Builds a `ColumnTransformer`:
+     - Numeric: `SimpleImputer(strategy='median')` + `StandardScaler()`
+     - Categorical: `SimpleImputer(strategy='constant', fill_value='missing')` + `OneHotEncoder(handle_unknown='ignore')`
+   - Fits a `RandomForestRegressor(n_estimators=100, random_state=42)`, prints test **R² score**, and saves the full pipeline with `joblib`.
+2. **Option Extraction (`core/extract_options.py`)** — Generates `core/options.json` for valid dropdown choices.
+3. **Inference (`core/predict.py`)** — Wraps the persisted pipeline in `CarbonPredictor`.
+4. **Serving (`backend/main.py`)** — FastAPI server exposing `/api/options` and `/api/predict`, mounting `frontend/` as static files with CORS enabled.
+5. **CLI (`cli/main.py`)** — Terminal-based interactive prediction flow using `InquirerPy`.
 
-Ensure you have the following installed on your local machine:
+## Repository Structure
 
-*   [Node.js](https://nodejs.org/) (version 18+)
-*   [npm](https://www.npmjs.com/) or [yarn](https://yarnpkg.com/)
-*   [Git](https://git-scm.com/)
+```text
+carbon-footprint-tracker/
+├── Carbon Emission.csv     # Source dataset
+├── core/
+│   ├── train.py            # End-to-end sklearn Pipeline training script
+│   ├── predict.py          # CarbonPredictor inference wrapper
+│   ├── extract_options.py  # Generates dropdown metadata
+│   └── options.json        # Extracted categorical options
+├── backend/
+│   └── main.py             # FastAPI app + static frontend mount
+├── cli/
+│   └── main.py             # InquirerPy CLI entry point
+├── frontend/
+│   ├── index.html
+│   ├── app.js
+│   └── style.css
+├── requirements.txt
+└── README.md
+```
 
-## ⚙️ Installation
+## Tech Stack
 
-1.  **Clone the repository:**
-```bash
-    git clone [https://github.com/Sunny-Kumar-1/carbon-footprint-tracker.git](https://github.com/Sunny-Kumar-1/carbon-footprint-tracker.git)
-    cd carbon-footprint-tracker
-    ```
+`Python` · `Scikit-Learn` · `Pandas` · `Joblib` · `FastAPI` · `Uvicorn` · `Pydantic` · `InquirerPy` · `HTML / CSS / JS`
 
-2.  **Install dependencies:**
-```bash
-    npm install
-    # or if using python backend
-    pip install -r requirements.txt
-    ```
+## How to Run
 
-3.  **Environment Variables:**
-    Create a `.env` file in the root directory and add your necessary environment variables:
-```env
-    PORT=3000
-    DATABASE_URL=your_database_connection_string
-    ```
+1. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. **Train the model** *(update the absolute dataset/model paths at the bottom of `core/train.py` to match your machine before running)*:
+   ```bash
+   python core/train.py
+   ```
+3. **Run the FastAPI server + Web UI:**
+   ```bash
+   uvicorn backend.main:app --reload
+   ```
+4. **Or run the interactive CLI:**
+   ```bash
+   python cli/main.py
+   ```
 
-4.  **Start the application:**
-```bash
-    npm start
-    # or
-    python app.py
-    ```
+## API Endpoints
 
-## 📈 Usage
-
-1.  Open your browser and navigate to `http://localhost:3000`.
-2.  Register/Sign in to your account.
-3.  Navigate to the **Calculator** tab to input your daily activity data.
-4.  Check the **Dashboard** to see your trends and analytics.
-
-## 🤝 Contributing
-
-Contributions are welcome! If you find a bug or have an idea for a new feature, please open an issue or submit a pull request.
-
-1.  Fork the repository.
-2.  Create your feature branch (`git checkout -b feature/AmazingFeature`).
-3.  Commit your changes (`git commit -m 'Add some AmazingFeature'`).
-4.  Push to the branch (`git push origin feature/AmazingFeature`).
-5.  Open a Pull Request.
-
-## 📄 License
-
-Distributed under the [MIT License](LICENSE). See `LICENSE` for more information.
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/options` | Returns valid categorical options from `core/options.json` |
+| `POST` | `/api/predict` | Accepts `{"features": {...}}` and returns `{"carbon_emission_kg": <float>}` |
+| `GET` | `/` | Serves the static frontend dashboard |
 
 ---
-*Created by [Sunny Kumar]*
+<sub>Built by [Sunny Kumar](https://github.com/Sunny-Kumar-1) · Portfolio: [sunny-kumar-1.github.io](https://sunny-kumar-1.github.io)</sub>
